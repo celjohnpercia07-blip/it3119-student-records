@@ -1,56 +1,72 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Student Records — IT 3119 Final</title>
-  <link rel="stylesheet" href="/src/style.css">
+  <meta name="theme-color" content="#102a56">
+  <title>Celjohn | Student Management System</title>
 </head>
 <body>
-  <div class="container">
-    <h1>📚 Student Records System</h1>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">C</div><div><strong>CELJOHN</strong><span>STUDENT PORTAL</span></div></div>
+      <div class="side-label">WORKSPACE</div>
+      <div class="side-link active"><span>▦</span> Students</div>
+      <div class="side-footer">IT 3119 · Final Project</div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><span class="eyebrow">ACADEMIC MANAGEMENT</span><h1>Students Management</h1></div>
+        <div class="account"><span class="avatar">CJ</span><span id="user-display">Administrator</span><button id="signout-btn" class="button button-light">Sign Out</button></div>
+      </header>
 
-    <div id="auth-area" class="card">
-      <h2>Sign In / Register</h2>
-      <form id="auth-form">
-        <label>Email <input type="email" id="email" required></label>
-        <label>Password <input type="password" id="password" required></label>
-        <div class="btn-row">
-          <button type="submit">Sign In</button>
-          <button type="button" id="register-btn">Create Account</button>
+      <section id="auth-area" class="auth-wrap">
+        <div class="auth-card">
+          <div class="brand-mark auth-mark">C</div>
+          <span class="eyebrow">CELJOHN STUDENT PORTAL</span>
+          <h2>Welcome back</h2>
+          <p>Sign in with your authorized administrator account.</p>
+          <form id="auth-form">
+            <label for="email">Email address</label><input type="email" id="email" autocomplete="username" placeholder="admin@example.com" required>
+            <label for="password">Password</label><input type="password" id="password" autocomplete="current-password" placeholder="Enter your password" required>
+            <button type="submit" class="button button-primary full">Sign In</button>
+          </form>
+          <p id="auth-status" class="status" role="status"></p>
         </div>
-      </form>
-      <p id="auth-status"></p>
-    </div>
+      </section>
 
-    <div id="main-app" class="hidden">
-      <div class="header-bar">
-        <span id="user-display"></span>
-        <button id="signout-btn">Sign Out</button>
-      </div>
+      <section id="main-app" class="hidden">
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-icon">♙</span><div><span class="stat-label">TOTAL STUDENTS</span><strong id="total-students">—</strong></div></article>
+          <article class="stat-card"><span class="stat-icon">▤</span><div><span class="stat-label">AVAILABLE COURSES</span><strong id="total-courses">—</strong></div></article>
+          <article class="stat-card"><span class="stat-icon">✓</span><div><span class="stat-label">ACCOUNT STATUS</span><strong class="status-active">Administrator</strong></div></article>
+        </div>
 
-      <div class="card">
-        <h3 id="form-heading">Add Student</h3>
-        <form id="student-form">
-          <input type="hidden" id="edit-id">
-          <label>Student No <input type="text" id="snum" required></label>
-          <label>Full Name <input type="text" id="sname" required></label>
-          <label>Email <input type="email" id="semail"></label>
-          <label>Course <input type="text" id="scourse"></label>
-          <div class="btn-row">
-            <button type="submit">Save</button>
-            <button type="reset" id="cancel-edit" class="hidden">Cancel</button>
-          </div>
-        </form>
-        <p id="form-status"></p>
-      </div>
+        <section class="panel">
+          <div class="panel-heading"><div><span class="eyebrow">STUDENT DIRECTORY</span><h2 id="form-heading">Add New Student</h2><p>Enter the student's information below.</p></div><span class="panel-symbol">＋</span></div>
+          <form id="student-form" class="student-form">
+            <input type="hidden" id="edit-id">
+            <div class="form-grid">
+              <div><label for="snum">Student Number <b>*</b></label><input id="snum" type="text" placeholder="e.g. 2026-0001" required></div>
+              <div><label for="year-level">Year Level</label><select id="year-level"><option value="">Select year level</option><option value="1">1st Year</option><option value="2">2nd Year</option><option value="3">3rd Year</option><option value="4">4th Year</option><option value="5">5th Year</option></select></div>
+              <div><label for="first-name">First Name <b>*</b></label><input id="first-name" type="text" placeholder="First name" required></div>
+              <div><label for="last-name">Last Name <b>*</b></label><input id="last-name" type="text" placeholder="Last name" required></div>
+              <div><label for="semail">Email Address</label><input id="semail" type="email" placeholder="student@email.com"></div>
+              <div><label for="scourse">Course</label><select id="scourse"><option value="">Select course</option></select></div>
+            </div>
+            <div class="form-actions"><button type="submit" id="save-btn" class="button button-primary">Save Student</button><button type="button" id="cancel-edit" class="button button-light hidden">Cancel</button></div>
+          </form>
+          <p id="form-status" class="status" role="status"></p>
+        </section>
 
-      <div class="card">
-        <h3>Student Records</h3>
-        <p id="list-status"></p>
-        <div id="list"></div>
-      </div>
-    </div>
+        <section class="panel">
+          <div class="directory-heading"><div><span class="eyebrow">RECORDS OVERVIEW</span><h2>Student Records</h2><p>Manage the student records stored in Supabase.</p></div><div class="search-wrap"><span>⌕</span><input id="search-input" type="search" placeholder="Search students..."></div></div>
+          <p id="list-status" class="status" role="status"></p>
+          <div class="table-wrap"><table><thead><tr><th>STUDENT NO.</th><th>STUDENT NAME</th><th>COURSE</th><th>YEAR</th><th>EMAIL</th><th>ACTIONS</th></tr></thead><tbody id="student-rows"><tr><td colspan="6" class="empty">Sign in to load student records.</td></tr></tbody></table></div>
+        </section>
+      </section>
+      <footer class="footer">© 2026 Celjohn Student Management System <span>Powered by Supabase</span></footer>
+    </main>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
