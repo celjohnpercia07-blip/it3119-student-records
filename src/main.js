@@ -1,164 +1,258 @@
 import './style.css'
 import { supabase } from './supabaseClient.js'
 
-const authArea = document.getElementById('auth-area')
-const authForm = document.getElementById('auth-form')
-const email = document.getElementById('email')
-const password = document.getElementById('password')
-const registerBtn = document.getElementById('register-btn')
-const authStatus = document.getElementById('auth-status')
-const mainApp = document.getElementById('main-app')
-const userDisplay = document.getElementById('user-display')
-const signoutBtn = document.getElementById('signout-btn')
-const studentForm = document.getElementById('student-form')
-const editId = document.getElementById('edit-id')
-const snum = document.getElementById('snum')
-const sname = document.getElementById('sname')
-const semail = document.getElementById('semail')
-const scourse = document.getElementById('scourse')
-const formHeading = document.getElementById('form-heading')
-const formStatus = document.getElementById('form-status')
-const cancelEdit = document.getElementById('cancel-edit')
-const listStatus = document.getElementById('list-status')
-const list = document.getElementById('list')
+const $ = (id) => document.getElementById(id)
+const authArea = $('auth-area')
+const authForm = $('auth-form')
+const authStatus = $('auth-status')
+const mainApp = $('main-app')
+const userDisplay = $('user-display')
+const studentForm = $('student-form')
+const rows = $('student-rows')
+const listStatus = $('list-status')
+const formStatus = $('form-status')
+const courseSelect = $('scourse')
+const searchInput = $('search-input')
 
 let currentUser = null
+let students = []
+let courses = []
 
-function msg(el, text, isErr=false) {
-  el.textContent = text
-  el.className = isErr ? 'error' : 'success'
+function showMessage(element, message, type = '') {
+  element.textContent = message
+  element.className = 'status' + (type ? ' ' + type : '')
 }
 
-async function checkSession() {
-  const { data: { session } } = await supabase.auth.getSession()
-  currentUser = session?.user
-  if (currentUser) {
-    authArea.classList.add('hidden')
-    mainApp.classList.remove('hidden')
-    userDisplay.textContent = currentUser.email
-    loadStudents()
-  } else {
-    authArea.classList.remove('hidden')
-    mainApp.classList.add('hidden')
-    list.innerHTML = ''
+function setSignedInView(signedIn) {
+  authArea.classList.toggle('hidden', signedIn)
+  mainApp.classList.toggle('hidden', !signedIn)
+  $('signout-btn').classList.toggle('hidden', !signedIn)
+  document.querySelector('.topbar .account').classList.toggle('hidden', !signedIn)
+}
+
+async function loadCourses() {
+  const { data, error } = await supabase.from('courses')
+    .select('course_id, course_name, course_code')
+    .order('course_name')
+  if (error) throw error
+  courses = data || []
+  courseSelect.innerHTML = '<option value="">Select course</option>'
+  courses.forEach(course => {
+    const option = document.createElement('option')
+    option.value = String(course.course_id)
+    option.textContent = course.course_code ? course.course_code + ' — ' + course.course_name : course.course_name
+    courseSelect.appendChild(option)
+  })
+  $('total-courses').textContent = String(courses.length)
+}
+
+async function verifyAdministrator(user) {
+  const { data, error } = await supabase.from('admin_users')
+    .select('user_id')
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+async function handleSession(session) {
+  currentUser = session?.user || null
+  if (!currentUser) {
+    setSignedInView(false)
+    students = []
+    rows.innerHTML = '<tr><td colspan="6" class="empty">Sign in to view student records.</td></tr>'
+    return
+  }
+
+  try {
+    const isAdmin = await verifyAdministrator(currentUser)
+    if (!isAdmin) {
+      await supabase.auth.signOut()
+      currentUser = null
+      setSignedInView(false)
+      showMessage(authStatus, 'This account is not registered as an administrator. Please use an authorized Celjohn admin account.', 'error')
+      return
+    }
+    setSignedInView(true)
+    userDisplay.textContent = currentUser.email || 'Administrator'
+    await loadCourses()
+    await loadStudents()
+  } catch (error) {
+    setSignedInView(false)
+    showMessage(authStatus, 'Access check failed: ' + error.message, 'error')
   }
 }
 
 async function loadStudents() {
   if (!currentUser) return
-  msg(listStatus, 'Loading...')
-  
-  const { data, error } = await supabase
-    .from('students')
-    .select('*')
-    .order('full_name')
-  
-  if (error) return msg(listStatus, `Error: ${error.message}`, true)
-  
-  list.innerHTML = ''
-  if (!data.length) return msg(listStatus, 'No records yet — add one below!')
-  
-  msg(listStatus, `${data.length} record(s) found`)
-  data.forEach(s => {
-    const div = document.createElement('div')
-    div.className = 'item'
-    div.innerHTML = `
-      <strong>${s.student_no} — ${s.full_name}</strong>
-      ${s.email ? '📧 ' + s.email : ''} ${s.course ? '📖 ' + s.course : ''}
-      <br>
-      <button class="edit" data-id="${s.id}">✏️ Edit</button>
-      <button class="del" data-id="${s.id}">🗑️ Delete</button>
-    `
-    list.appendChild(div)
+  showMessage(listStatus, 'Loading student records...')
+  const { data, error } = await supabase.from('students')
+    .select('id, student_no, first_name, last_name, email, course, year_level, course_id')
+    .order('student_no', { ascending: true })
+  if (error) {
+    showMessage(listStatus, 'Unable to load records: ' + error.message, 'error')
+    return
+  }
+  students = data || []
+  $('total-students').textContent = String(students.length)
+  renderStudents()
+}
+
+function makeCell(text, className = '') {
+  const cell = document.createElement('td')
+  cell.textContent = text || '—'
+  if (className) cell.className = className
+  return cell
+}
+
+function renderStudents() {
+  const query = searchInput.value.trim().toLowerCase()
+  const filtered = students.filter(student => [
+    student.student_no, student.first_name, student.last_name,
+    student.email, student.course, student.year_level
+  ].some(value => String(value ?? '').toLowerCase().includes(query)))
+
+  rows.innerHTML = ''
+  if (!filtered.length) {
+    rows.innerHTML = '<tr><td colspan="6" class="empty">' +
+      (students.length ? 'No matching student records.' : 'No student records found.') +
+      '</td></tr>'
+    showMessage(listStatus, students.length + ' student record(s)')
+    return
+  }
+
+  filtered.forEach(student => {
+    const tr = document.createElement('tr')
+    tr.appendChild(makeCell(student.student_no))
+    const nameCell = document.createElement('td')
+    nameCell.className = 'student-name'
+    nameCell.textContent = [student.first_name, student.last_name].filter(Boolean).join(' ') || '—'
+    tr.appendChild(nameCell)
+
+    const course = courses.find(item => Number(item.course_id) === Number(student.course_id))
+    const courseCell = document.createElement('td')
+    const pill = document.createElement('span')
+    pill.className = 'course-pill'
+    pill.textContent = course?.course_code || student.course || course?.course_name || 'Not assigned'
+    courseCell.appendChild(pill)
+    tr.appendChild(courseCell)
+
+    tr.appendChild(makeCell(student.year_level ? student.year_level + (Number(student.year_level) === 1 ? 'st' : Number(student.year_level) === 2 ? 'nd' : Number(student.year_level) === 3 ? 'rd' : 'th') : '—'))
+    tr.appendChild(makeCell(student.email))
+    const actionCell = document.createElement('td')
+    const actions = document.createElement('div')
+    actions.className = 'action-group'
+    const edit = document.createElement('button')
+    edit.type = 'button'
+    edit.className = 'button button-edit'
+    edit.textContent = 'Edit'
+    edit.addEventListener('click', () => startEdit(student.id))
+    const del = document.createElement('button')
+    del.type = 'button'
+    del.className = 'button button-delete'
+    del.textContent = 'Delete'
+    del.addEventListener('click', () => deleteStudent(student.id))
+    actions.append(edit, del)
+    actionCell.appendChild(actions)
+    tr.appendChild(actionCell)
+    rows.appendChild(tr)
   })
-  
-  document.querySelectorAll('.edit').forEach(b => 
-    b.onclick = () => startEdit(b.dataset.id))
-  document.querySelectorAll('.del').forEach(b => 
-    b.onclick = () => deleteStudent(b.dataset.id))
+  showMessage(listStatus, filtered.length + ' of ' + students.length + ' student record(s)')
 }
 
-async function startEdit(id) {
-  const { data, error } = await supabase
-    .from('students').select('*').eq('id', id).single()
-  if (error) return msg(formStatus, 'Load failed', true)
-  
-  editId.value = data.id
-  snum.value = data.student_no
-  sname.value = data.full_name
-  semail.value = data.email || ''
-  scourse.value = data.course || ''
-  formHeading.textContent = 'Edit Student'
-  cancelEdit.classList.remove('hidden')
-}
-
-function resetForm() {
+function resetStudentForm() {
   studentForm.reset()
-  editId.value = ''
-  formHeading.textContent = 'Add Student'
-  cancelEdit.classList.add('hidden')
-  formStatus.textContent = ''
+  $('edit-id').value = ''
+  $('form-heading').textContent = 'Add New Student'
+  $('save-btn').textContent = 'Save Student'
+  $('cancel-edit').classList.add('hidden')
+  showMessage(formStatus, '')
+}
+
+function startEdit(id) {
+  const student = students.find(item => String(item.id) === String(id))
+  if (!student) return
+  $('edit-id').value = student.id
+  $('snum').value = student.student_no || ''
+  $('first-name').value = student.first_name || ''
+  $('last-name').value = student.last_name || ''
+  $('semail').value = student.email || ''
+  $('year-level').value = student.year_level == null ? '' : String(student.year_level)
+  courseSelect.value = student.course_id == null ? '' : String(student.course_id)
+  $('form-heading').textContent = 'Edit Student Record'
+  $('save-btn').textContent = 'Update Student'
+  $('cancel-edit').classList.remove('hidden')
+  $('snum').scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 async function deleteStudent(id) {
-  if (!confirm('Delete this record?')) return
+  const student = students.find(item => String(item.id) === String(id))
+  if (!student || !window.confirm('Delete student ' + student.student_no + '? This cannot be undone.')) return
   const { error } = await supabase.from('students').delete().eq('id', id)
-  if (error) msg(listStatus, 'Delete failed', true)
-  loadStudents()
+  if (error) {
+    showMessage(listStatus, 'Delete failed: ' + error.message, 'error')
+    return
+  }
+  if ($('edit-id').value === String(id)) resetStudentForm()
+  showMessage(listStatus, 'Student record deleted.', 'success')
+  await loadStudents()
 }
 
-authForm.onsubmit = async e => {
-  e.preventDefault()
-  msg(authStatus, 'Signing in...')
-  const { error } = await supabase.auth.signInWithPassword({
-    email: email.value.trim(),
-    password: password.value
+authForm.addEventListener('submit', async event => {
+  event.preventDefault()
+  showMessage(authStatus, 'Signing in...')
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: $('email').value.trim(),
+    password: $('password').value
   })
-  msg(authStatus, error ? `Error: ${error.message}` : 'Welcome back!', !!error)
-  checkSession()
-}
+  if (error) {
+    showMessage(authStatus, error.message, 'error')
+    return
+  }
+  showMessage(authStatus, 'Signed in successfully.', 'success')
+  await handleSession(data.session)
+})
 
-registerBtn.onclick = async () => {
-  if (password.value.length < 6) 
-    return msg(authStatus, 'Password needs 6+ characters', true)
-  msg(authStatus, 'Creating account...')
-  const { error } = await supabase.auth.signUp({
-    email: email.value.trim(),
-    password: password.value
-  })
-  msg(authStatus, error ? `Error: ${error.message}` : 'Account created! Please sign in.', !!error)
-}
+$('signout-btn').addEventListener('click', async () => {
+  const { error } = await supabase.auth.signOut()
+  if (error) showMessage(listStatus, error.message, 'error')
+  else await handleSession(null)
+})
 
-signoutBtn.onclick = async () => {
-  await supabase.auth.signOut()
-  checkSession()
-}
-
-studentForm.onsubmit = async e => {
-  e.preventDefault()
+studentForm.addEventListener('submit', async event => {
+  event.preventDefault()
+  if (!currentUser) return
+  const selectedCourse = courses.find(item => String(item.course_id) === courseSelect.value)
   const record = {
-    student_no: snum.value.trim(),
-    full_name: sname.value.trim(),
-    email: semail.value.trim() || null,
-    course: scourse.value.trim() || null
+    student_no: $('snum').value.trim(),
+    first_name: $('first-name').value.trim(),
+    last_name: $('last-name').value.trim(),
+    email: $('semail').value.trim() || null,
+    course: selectedCourse?.course_name || null,
+    course_id: selectedCourse ? selectedCourse.course_id : null,
+    year_level: $('year-level').value ? Number($('year-level').value) : null
   }
-  
-  let result
-  if (editId.value) {
-    result = await supabase.from('students').update(record).eq('id', editId.value)
-  } else {
-    result = await supabase.from('students').insert(record)
+  const id = $('edit-id').value
+  showMessage(formStatus, id ? 'Updating student...' : 'Saving student...')
+  const result = id
+    ? await supabase.from('students').update(record).eq('id', id)
+    : await supabase.from('students').insert(record)
+  if (result.error) {
+    showMessage(formStatus, 'Save failed: ' + result.error.message, 'error')
+    return
   }
-  
-  if (result.error) msg(formStatus, `Error: ${result.error.message}`, true)
-  else {
-    msg(formStatus, '✅ Saved successfully!')
-    resetForm()
-    loadStudents()
-  }
-}
+  resetStudentForm()
+  showMessage(formStatus, 'Student record saved successfully.', 'success')
+  await loadStudents()
+})
 
-cancelEdit.onclick = resetForm
+$('cancel-edit').addEventListener('click', resetStudentForm)
+searchInput.addEventListener('input', renderStudents)
 
-supabase.auth.onAuthStateChange(checkSession)
-checkSession()
+supabase.auth.onAuthStateChange((_event, session) => {
+  setTimeout(() => handleSession(session), 0)
+})
+supabase.auth.getSession().then(({ data, error }) => {
+  if (error) showMessage(authStatus, error.message, 'error')
+  else handleSession(data.session)
+})
