@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Records — IT 3119 Final</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>📚 Student Records System</h1>
+
+    <div id="auth-area" class="card">
+      <h2>Sign In / Register</h2>
+      <form id="auth-form">
+        <label>Email <input type="email" id="email" required></label>
+        <label>Password <input type="password" id="password" required></label>
+        <div class="btn-row">
+          <button type="submit">Sign In</button>
+          <button type="button" id="register-btn">Create Account</button>
+        </div>
+      </form>
+      <p id="auth-status"></p>
+    </div>
+
+    <div id="main-app" class="hidden">
+      <div class="header-bar">
+        <span id="user-display"></span>
+        <button id="signout-btn">Sign Out</button>
+      </div>
+
+      <div class="card">
+        <h3 id="form-heading">Add Student</h3>
+        <form id="student-form">
+          <input type="hidden" id="edit-id">
+          <label>Student No <input type="text" id="snum" required></label>
+          <label>Full Name <input type="text" id="sname" required></label>
+          <label>Email <input type="email" id="semail"></label>
+          <label>Course <input type="text" id="scourse"></label>
+          <div class="btn-row">
+            <button type="submit">Save</button>
+            <button type="reset" id="cancel-edit" class="hidden">Cancel</button>
+          </div>
+        </form>
+        <p id="form-status"></p>
+      </div>
+
+      <div class="card">
+        <h3>Student Records</h3>
+        <p id="list-status"></p>
+        <div id="list"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
